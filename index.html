@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sistema Solar Interactivo</title>
+<style>
+  :root {
+    --panel-bg: rgba(12, 16, 28, 0.82);
+    --panel-border: rgba(120, 160, 255, 0.18);
+    --accent: #6fb3ff;
+    --text: #e8eef9;
+    --muted: #9aa8c2;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: #000; color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  .panel {
+    position: absolute;
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 8px 40px rgba(0,0,0,0.45);
+  }
+
+  #controls {
+    top: 14px; left: 14px;
+    padding: 14px 16px;
+    width: 300px;
+    user-select: none;
+  }
+  #controls h1 { margin: 0 0 2px; font-size: 17px; font-weight: 650; letter-spacing: .2px; }
+  #controls .sub { color: var(--muted); font-size: 11.5px; margin-bottom: 12px; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 9px 0; }
+  .row label { font-size: 12px; color: var(--muted); flex: 0 0 auto; }
+  button {
+    background: rgba(60, 90, 160, 0.25);
+    color: var(--text);
+    border: 1px solid var(--panel-border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  button:hover { background: rgba(80, 120, 210, 0.4); border-color: var(--accent); }
+  button.active { background: rgba(90, 140, 240, 0.55); border-color: var(--accent); }
+  input[type="range"] { flex: 1; accent-color: var(--accent); }
+  .speedval { font-variant-numeric: tabular-nums; font-size: 12px; min-width: 92px; text-align: right; color: var(--accent); }
+  .datebox { font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--text); }
+  .btnrow { display: flex; gap: 6px; flex-wrap: wrap; }
+  .toggles { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .toggles button { flex: 1 1 auto; }
+  hr { border: none; border-top: 1px solid var(--panel-border); margin: 12px 0; }
+
+  #bodies {
+    top: 14px; right: 14px;
+    padding: 12px;
+    width: 168px;
+    max-height: calc(100vh - 28px);
+    overflow-y: auto;
+  }
+  #bodies .title { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .bodybtn {
+    display: flex; align-items: center; gap: 8px;
+    width: 100%; text-align: left; margin: 3px 0;
+    background: transparent; border: 1px solid transparent;
+  }
+  .bodybtn:hover { background: rgba(80,120,210,0.18); }
+  .bodybtn.active { background: rgba(90,140,240,0.3); border-color: var(--accent); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+
+  #info {
+    bottom: 14px; left: 14px;
+    padding: 14px 16px;
+    width: 300px;
+    display: none;
+  }
+  #info.show { display: block; }
+  #info h2 { margin: 0 0 4px; font-size: 16px; }
+  #info .tag { font-size: 11px; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; }
+  #info .desc { font-size: 12.5px; color: var(--muted); margin: 8px 0 10px; line-height: 1.5; }
+  #info table { width: 100%; font-size: 12px; border-collapse: collapse; }
+  #info td { padding: 3px 0; color: var(--text); }
+  #info td:first-child { color: var(--muted); }
+  #info td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  #info .close { position: absolute; top: 10px; right: 12px; cursor: pointer; color: var(--muted); font-size: 16px; }
+  #info .close:hover { color: var(--text); }
+
+  .label {
+    position: absolute; transform: translate(-50%, -140%);
+    font-size: 11px; color: #cdd9f0; pointer-events: none;
+    text-shadow: 0 0 4px #000, 0 0 8px #000; white-space: nowrap;
+    opacity: 0; transition: opacity .2s;
+  }
+  .label.visible { opacity: 1; }
+  .label.moon { font-size: 10px; color: #9fb0cc; }
+  .label.comet { font-size: 10px; color: #a9d8ff; }
+
+  #hint {
+    position: absolute; bottom: 14px; right: 14px;
+    font-size: 11px; color: var(--muted);
+    background: var(--panel-bg); border: 1px solid var(--panel-border);
+    border-radius: 10px; padding: 8px 12px; max-width: 240px; line-height: 1.5;
+  }
+  #loading {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: #000; color: var(--muted); font-size: 14px; z-index: 50;
+  }
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-thumb { background: rgba(120,160,255,0.25); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="loading">Generando texturas y construyendo el sistema solar…</div>
+
+<div id="controls" class="panel">
+  <h1>Sistema Solar</h1>
+  <div class="sub" id="nowSub">Posiciones reales · ahora</div>
+
+  <div class="row">
+    <span class="datebox" id="dateLabel">—</span>
+  </div>
+
+  <div class="btnrow">
+    <button id="playBtn">⏸ Pausa</button>
+    <button id="nowBtn">⟳ Ahora</button>
+  </div>
+
+  <div class="row">
+    <label>Velocidad</label>
+    <input type="range" id="speed" min="-8" max="8" step="0.1" value="0" />
+  </div>
+  <div class="row" style="justify-content:flex-end">
+    <span class="speedval" id="speedVal">Tiempo real</span>
+  </div>
+  <div class="toggles" id="speedPresets">
+    <button data-d="0">Real</button>
+    <button data-d="1">Día/s</button>
+    <button data-d="7">Sem/s</button>
+    <button data-d="30.44">Mes/s</button>
+    <button data-d="365.25">Año/s</button>
+  </div>
+
+  <div class="row">
+    <label>Fecha</label>
+    <input type="datetime-local" id="dateInput" style="flex:1;background:rgba(30,40,66,0.6);color:var(--text);border:1px solid var(--panel-border);border-radius:7px;padding:4px 6px;font-size:11.5px;" />
+  </div>
+
+  <hr />
+  <div class="row"><label>Vista</label></div>
+  <div class="toggles">
+    <button id="vPersp" class="active">Perspectiva</button>
+    <button id="vTop">Cenital</button>
+    <button id="vEdge">De perfil</button>
+  </div>
+
+  <hr />
+  <div class="row"><label>Mostrar</label></div>
+  <div class="toggles">
+    <button id="tOrbits" class="active">Órbitas</button>
+    <button id="tMoons" class="active">Lunas</button>
+    <button id="tLabels" class="active">Etiquetas</button>
+  </div>
+  <div class="toggles">
+    <button id="tAst" class="active">Asteroides</button>
+    <button id="tComets" class="active">Cometas</button>
+    <button id="tSunMotion" class="active">Mov. Sol</button>
+  </div>
+  <div class="toggles">
+    <button id="tStars" class="active">Estrellas</button>
+    <button id="tConst">Constelac.</button>
+    <button id="tGrid">Eclíptica</button>
+  </div>
+  <div class="toggles">
+    <button id="tScale" class="active">Escala log</button>
+  </div>
+</div>
+
+<div id="bodies" class="panel">
+  <div class="title">Cuerpos</div>
+  <div id="bodyList"></div>
+</div>
+
+<div id="info" class="panel">
+  <span class="close" id="infoClose">✕</span>
+  <div class="tag" id="infoTag"></div>
+  <h2 id="infoName"></h2>
+  <div class="desc" id="infoDesc"></div>
+  <table id="infoTable"></table>
+  <table id="infoLive"></table>
+</div>
+
+<div id="hint">
+  Arrastra para rotar · rueda para zoom · clic en un cuerpo para enfocarlo e info.
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const DEG = Math.PI/180;
+
+/* ============================================================
+   1. DATOS ASTRONÓMICOS
+   Elementos keplerianos J2000 [valor, tasa/siglo] (JPL/Standish).
+   tilt = oblicuidad axial (°). tex = parámetros de textura procedural.
+   ============================================================ */
+const PLANETS = {
+  Mercurio: {
+    color:0xb1a690, radiusKm:2440, dayHours:1407.6, tilt:0.03,
+    tex:{kind:'rocky', base:[150,140,120], crater:0.7},
+    a:[0.38709927,0.00000037], e:[0.20563593,0.00001906],
+    I:[7.00497902,-0.00594749], L:[252.25032350,149472.67411175],
+    w:[77.45779628,0.16047689], O:[48.33076593,-0.12534081],
+    desc:'El planeta más pequeño y veloz, el más cercano al Sol. Sin atmósfera apreciable; superficie llena de cráteres.'
+  },
+  Venus: {
+    color:0xe6c178, radiusKm:6052, dayHours:-5832.5, tilt:177.4, atmo:0xe8d9a8,
+    tex:{kind:'gas', palette:[[230,210,160],[210,180,120],[235,220,180]], bands:6, turb:0.25, soft:true},
+    a:[0.72333566,0.00000390], e:[0.00677672,-0.00004107],
+    I:[3.39467605,-0.00078890], L:[181.97909950,58517.81538729],
+    w:[131.60246718,0.00268329], O:[76.67984255,-0.27769418],
+    desc:'Gemelo de la Tierra en tamaño, cubierto por densas nubes de ácido sulfúrico. Rota al revés y muy despacio.'
+  },
+  Tierra: {
+    color:0x4f8fdc, radiusKm:6371, dayHours:23.93, tilt:23.44, atmo:0x5b9bff,
+    tex:{kind:'earth', hi:true},
+    a:[1.00000261,0.00000562], e:[0.01671123,-0.00004392],
+    I:[-0.00001531,-0.01294668], L:[100.46457166,35999.37244981],
+    w:[102.93768193,0.32327364], O:[0.0,0.0],
+    desc:'Nuestro hogar. El único mundo conocido con vida, agua líquida en superficie y una luna grande.',
+    moons:{ Luna:{ color:0xcfcfcf, radiusKm:1737, aKm:384400, periodDays:27.32, L0:218.32, incl:5.14, tex:{kind:'rocky', base:[180,180,175], crater:0.55} } }
+  },
+  Marte: {
+    color:0xc1502e, radiusKm:3390, dayHours:24.62, tilt:25.19, atmo:0xd98b5a,
+    tex:{kind:'rocky', base:[180,90,55], crater:0.72, poles:true},
+    a:[1.52371034,0.00001847], e:[0.09339410,0.00007882],
+    I:[1.84969142,-0.00813131], L:[-4.55343205,19140.30268499],
+    w:[-23.94362959,0.44441088], O:[49.55953891,-0.29257343],
+    desc:'El planeta rojo. Cañones gigantes, el mayor volcán del sistema solar y casquetes polares de hielo.',
+    moons:{
+      Fobos:{ color:0x9a8b7a, radiusKm:11, aKm:9377, periodDays:0.319, incl:1.1 },
+      Deimos:{ color:0xa89a88, radiusKm:6, aKm:23460, periodDays:1.263, incl:1.8 }
+    }
+  },
+  Júpiter: {
+    color:0xd8a878, radiusKm:69911, dayHours:9.93, tilt:3.13, atmo:0xd8b58a,
+    tex:{kind:'gas', palette:[[200,165,120],[170,120,80],[225,200,165],[150,100,70]], bands:11, turb:0.5, spot:true, hi:true},
+    a:[5.20288700,-0.00011607], e:[0.04838624,-0.00013253],
+    I:[1.30439695,-0.00183714], L:[34.39644051,3034.74612775],
+    w:[14.72847983,0.21252668], O:[100.47390909,0.20469106],
+    desc:'El gigante gaseoso, más masivo que todos los demás planetas juntos. Su Gran Mancha Roja es una tormenta milenaria.',
+    moons:{
+      Ío:{ color:0xe8d84a, radiusKm:1822, aKm:421700, periodDays:1.769, L0:200.39, incl:0.05, tex:{kind:'rocky', base:[225,205,90], crater:0.3} },
+      Europa:{ color:0xcdb89a, radiusKm:1561, aKm:671100, periodDays:3.551, L0:171.02, incl:0.47, tex:{kind:'rocky', base:[210,190,165], crater:0.2} },
+      Ganímedes:{ color:0x9c8d7c, radiusKm:2634, aKm:1070400, periodDays:7.155, L0:44.06, incl:0.20, tex:{kind:'rocky', base:[150,135,120], crater:0.5} },
+      Calisto:{ color:0x6e6055, radiusKm:2410, aKm:1882700, periodDays:16.69, L0:277.69, incl:0.19, tex:{kind:'rocky', base:[105,92,80], crater:0.7} }
+    }
+  },
+  Saturno: {
+    color:0xe3d2a0, radiusKm:58232, dayHours:10.66, tilt:26.73, ring:[1.25,2.3], atmo:0xe6d6ab,
+    tex:{kind:'gas', palette:[[225,205,160],[205,180,135],[235,222,185]], bands:9, turb:0.3, soft:true},
+    a:[9.53667594,-0.00125060], e:[0.05386179,-0.00050991],
+    I:[2.48599187,0.00193609], L:[49.95424423,1222.49362201],
+    w:[92.59887831,-0.41897216], O:[113.66242448,-0.28867794],
+    desc:'Célebre por su espectacular sistema de anillos de hielo y roca. Un gigante gaseoso de baja densidad.',
+    moons:{
+      Mimas:{ color:0xc9c4ba, radiusKm:198, aKm:185540, periodDays:0.942, incl:1.57, desc:'Pequeña luna helada con un enorme cráter (Herschel) que le da aspecto de "Estrella de la Muerte".' },
+      Encélado:{ color:0xefefef, radiusKm:252, aKm:238040, periodDays:1.370, incl:0.02, desc:'Luna de hielo brillantísima; expulsa géiseres de agua desde un océano subterráneo por su polo sur.' },
+      Tetis:{ color:0xcfcabb, radiusKm:531, aKm:294670, periodDays:1.888, incl:0.17, desc:'Mundo helado surcado por el gigantesco cañón Ithaca Chasma.' },
+      Dione:{ color:0xc4beb0, radiusKm:561, aKm:377420, periodDays:2.737, incl:0.02, desc:'Luna de hielo con acantilados brillantes (antiguas fracturas tectónicas).' },
+      Rea:{ color:0xc8c2b6, radiusKm:764, aKm:527110, periodDays:4.518, incl:0.35, desc:'La segunda luna más grande de Saturno; posiblemente con un tenue sistema de anillos propio.' },
+      Titán:{ color:0xd9a441, radiusKm:2575, aKm:1221870, periodDays:15.95, L0:261.3, incl:0.33, tex:{kind:'rocky', base:[210,150,60], crater:0.1}, atmo:0xe0a23a, desc:'La mayor luna de Saturno y la única con atmósfera densa; tiene lagos de metano líquido.' },
+      Jápeto:{ color:0x8a8276, radiusKm:735, aKm:3560820, periodDays:79.32, incl:15.47, desc:'La luna de dos caras: un hemisferio negro como el carbón y otro blanco como la nieve.' }
+    }
+  },
+  Urano: {
+    color:0x9fdce3, radiusKm:25362, dayHours:-17.24, tilt:97.77, ring:[1.6,2.0], atmo:0xb6e8ee,
+    tex:{kind:'gas', palette:[[175,220,225],[160,210,218],[190,228,230]], bands:5, turb:0.12, soft:true},
+    a:[19.18916464,-0.00196176], e:[0.04725744,-0.00004397],
+    I:[0.77263783,-0.00242939], L:[313.23810451,428.48202785],
+    w:[170.95427630,0.40805281], O:[74.01692503,0.04240589],
+    desc:'Gigante de hielo inclinado casi 98°: rota "de lado". Su tono azul verdoso proviene del metano.',
+    moons:{
+      Miranda:{ color:0xb6b1a8, radiusKm:236, aKm:129390, periodDays:1.413, incl:4.34, desc:'Luna diminuta con el relieve más extremo del sistema solar: acantilados de hasta 20 km.' },
+      Ariel:{ color:0xc3bfb6, radiusKm:579, aKm:190900, periodDays:2.520, incl:0.04, desc:'La superficie más joven y brillante del sistema de Urano, con valles tectónicos.' },
+      Umbriel:{ color:0x83807a, radiusKm:585, aKm:266000, periodDays:4.144, incl:0.13, desc:'La más oscura de las grandes lunas de Urano, con un misterioso anillo brillante.' },
+      Titania:{ color:0xb9b3a8, radiusKm:789, aKm:435910, periodDays:8.706, incl:0.34, desc:'La mayor luna de Urano, marcada por enormes cañones de hielo.' },
+      Oberón:{ color:0xa89f93, radiusKm:761, aKm:583520, periodDays:13.46, incl:0.07, desc:'La luna más exterior de las grandes; superficie antigua llena de cráteres.' }
+    }
+  },
+  Neptuno: {
+    color:0x3b62d6, radiusKm:24622, dayHours:16.11, tilt:28.32, atmo:0x4a7bff,
+    tex:{kind:'gas', palette:[[45,90,200],[35,70,175],[70,120,225],[30,55,150]], bands:6, turb:0.3, spot:true, spotColor:[25,45,110]},
+    a:[30.06992276,0.00026291], e:[0.00859048,0.00005105],
+    I:[1.77004347,0.00035372], L:[-55.12002969,218.45945325],
+    w:[44.96476227,-0.32241464], O:[131.78422574,-0.00508664],
+    desc:'El planeta más lejano, un gigante de hielo azul intenso con los vientos más rápidos del sistema solar.',
+    moons:{
+      Proteo:{ color:0x7d7a74, radiusKm:210, aKm:117647, periodDays:1.122, incl:0.5, desc:'Una de las lunas más oscuras del sistema solar; forma irregular casi al límite de colapsar en esfera.' },
+      Tritón:{ color:0xd8cdbf, radiusKm:1353, aKm:354759, periodDays:5.877, incl:157, retro:true, tex:{kind:'rocky', base:[215,205,190], crater:0.3}, desc:'La gran luna de Neptuno: orbita al revés (capturada del cinturón de Kuiper) y tiene géiseres de nitrógeno.' },
+      Nereida:{ color:0xb7b2a8, radiusKm:170, aKm:5513800, periodDays:360.13, incl:7.23, desc:'Luna pequeña con una de las órbitas más excéntricas conocidas.' }
+    }
+  }
+};
+const PLANET_ORDER = ['Mercurio','Venus','Tierra','Marte','Júpiter','Saturno','Urano','Neptuno'];
+
+/* Asteroides con nombre (cuerpos rocosos irregulares del cinturón). */
+const ASTEROIDS = {
+  Vesta:  { kind:'Asteroide', color:0xcabfa6, radiusKm:263, dayHours:5.34,
+    a:[2.3617,0], e:[0.0887,0], I:[7.140,0], L:[39.263,9917.0], w:[255.049,0], O:[103.851,0],
+    desc:'El asteroide más brillante; a veces visible a simple vista. Tiene un enorme cráter en su polo sur.' },
+  Palas:  { kind:'Asteroide', color:0x9fa6ad, radiusKm:256, dayHours:7.81,
+    a:[2.7725,0], e:[0.2313,0], I:[34.840,0], L:[201.357,7797.0], w:[123.129,0], O:[173.080,0],
+    desc:'El tercer asteroide más grande, con una órbita muy inclinada (≈35°) que lo saca del plano del cinturón.' },
+  Higía:  { kind:'Asteroide', color:0x8d8f8a, radiusKm:217, dayHours:13.83,
+    a:[3.1416,0], e:[0.1125,0], I:[3.831,0], L:[316.5,5470.0], w:[312.3,0], O:[283.2,0],
+    desc:'El cuarto cuerpo más grande del cinturón principal; tan redondo que podría reclasificarse como planeta enano.' }
+};
+const ASTEROID_ORDER = ['Vesta','Palas','Higía'];
+
+/* Planetas enanos (esferas con textura; pueden tener lunas y anillos).
+   Elementos osculadores J2000. */
+const DWARFS = {
+  Ceres:    { color:0xb9aa93, radiusKm:473, dayHours:9.07, tilt:4,
+    tex:{kind:'rocky', base:[150,140,125], crater:0.5},
+    a:[2.7691,0], e:[0.0760,0], I:[10.594,0], L:[249.891,7813.0], w:[153.902,0], O:[80.305,0],
+    desc:'El mayor objeto del cinturón de asteroides y el planeta enano más cercano. Esconde agua helada y depósitos de sal brillantes en el cráter Occator.' },
+  Plutón:   { color:0xc9b39a, radiusKm:1188, dayHours:-153.3, tilt:122.5,
+    tex:{kind:'rocky', base:[195,170,140], crater:0.35, poles:true},
+    a:[39.482,0], e:[0.2488,0], I:[17.16,0], L:[238.663,145.16], w:[224.133,0], O:[110.299,0],
+    desc:'Planeta enano del cinturón de Kuiper, con su llanura de nitrógeno helado en forma de corazón (Sputnik Planitia). Forma un sistema binario con Caronte.',
+    moons:{ Caronte:{ color:0x9a8f82, radiusKm:606, aKm:19591, periodDays:6.387, incl:0, tex:{kind:'rocky', base:[140,130,120], crater:0.5}, desc:'La gran luna de Plutón: tan grande (la mitad que Plutón) que ambos giran como un sistema binario en torno a un punto entre ellos.' } } },
+  Eris:     { color:0xd8d4cc, radiusKm:1163, dayHours:378.0, tilt:78,
+    tex:{kind:'rocky', base:[210,208,200], crater:0.25},
+    a:[67.78,0], e:[0.441,0], I:[44.04,0], L:[33.54,64.5], w:[187.55,0], O:[35.95,0],
+    desc:'El planeta enano más masivo conocido. Su descubrimiento en 2005 desató la reclasificación de Plutón. Lo cubre hielo de metano congelado.' },
+  Makemake: { color:0xc09078, radiusKm:715, dayHours:22.5, tilt:0,
+    tex:{kind:'rocky', base:[180,120,90], crater:0.3},
+    a:[45.43,0], e:[0.159,0], I:[28.98,0], L:[172.12,117.6], w:[15.62,0], O:[79.62,0],
+    desc:'Planeta enano rojizo del cinturón de Kuiper, cubierto de hielo de metano. Carece casi por completo de atmósfera.' },
+  Haumea:   { color:0xe4e0d6, radiusKm:780, dayHours:3.92, tilt:0, ring:[2.6,3.1], elong:true,
+    tex:{kind:'rocky', base:[225,222,214], crater:0.2},
+    a:[43.13,0], e:[0.195,0], I:[28.21,0], L:[218.9,127.1], w:[0.9,0], O:[121.9,0],
+    desc:'Uno de los objetos más raros: gira tan rápido (3,9 h) que se ha deformado en un elipsoide alargado tipo balón de rugby. Tiene anillo propio y dos lunas.' }
+};
+const DWARF_ORDER = ['Ceres','Plutón','Haumea','Makemake','Eris'];
+
+/* Cometas: la forma y orientación de la órbita (a,e,i,Ω,ω) son reales;
+   la fase a lo largo de la órbita (M0) es aproximada. */
+/* L0 = w + M(J2000), con M anclada a la fecha real del último perihelio:
+   Halley feb-1986, Encke sep-2000, Swift-Tuttle dic-1992, Hale-Bopp abr-1997. */
+const COMETS = {
+  'Halley':       { color:0xbfe0ff, radiusKm:6, period:75.3,
+    a:[17.834,0], e:[0.96714,0], I:[162.26,0], L:[236.2,478.0], w:[169.75,0], O:[58.42,0],
+    desc:'1P/Halley. El cometa más famoso, visible desde la Tierra cada ~76 años. Órbita retrógrada muy inclinada. Pasó el afelio en 2023: ya viene de vuelta (próximo perihelio: 2061).' },
+  'Encke':        { color:0xbfe0ff, radiusKm:2.4, period:3.30,
+    a:[2.215,0], e:[0.8483,0], I:[11.78,0], L:[85.8,10922.0], w:[161.10,0], O:[334.6,0],
+    desc:'2P/Encke. El cometa de período más corto conocido: vuelve cada 3,3 años.' },
+  'Swift-Tuttle': { color:0xbfe0ff, radiusKm:13, period:133.3,
+    a:[26.09,0], e:[0.963,0], I:[113.45,0], L:[311.8,270.0], w:[292.40,0], O:[139.4,0],
+    desc:'109P/Swift-Tuttle. Su órbita es de las más extremas: inclinada 113° (retrógrada, casi perpendicular al plano del sistema) y muy excéntrica (0,96–51 UA). Su rastro de polvo origina las Perseidas cada agosto. Próximo perihelio: 2126.' },
+  'Hale-Bopp':    { color:0xcfe8ff, radiusKm:30, period:2537,
+    a:[186.0,0], e:[0.995,0], I:[89.4,0], L:[53.5,14.19], w:[53.10,0], O:[282.5,0],
+    desc:'C/1995 O1 Hale-Bopp. El "Gran Cometa de 1997", uno de los más brillantes del siglo XX. Su órbita es casi perpendicular a la eclíptica. Vuelve en ~4400 años.' }
+};
+const COMET_ORDER = ['Halley','Encke','Swift-Tuttle','Hale-Bopp'];
+
+/* ============================================================
+   2. MECÁNICA ORBITAL (Kepler)
+   ============================================================ */
+const J2000 = Date.UTC(2000,0,1,12,0,0);
+function julianCenturies(date){ return ((date.getTime()-J2000)/86400000)/36525; }
+
+function solveKepler(M, e){
+  M = ((M + Math.PI) % (2*Math.PI)) - Math.PI;
+  let E = M + 0.85*e*Math.sign(Math.sin(M) || 1);   // buena semilla para e alta
+  for(let i=0;i<60;i++){
+    const dE = (E - e*Math.sin(E) - M) / (1 - e*Math.cos(E));
+    E -= dE;
+    if(Math.abs(dE) < 1e-10) break;
+  }
+  return E;
+}
+function planetPosition(p, T){
+  const a = p.a[0]+p.a[1]*T, e = p.e[0]+p.e[1]*T;
+  const I=(p.I[0]+p.I[1]*T)*DEG, L=(p.L[0]+p.L[1]*T)*DEG;
+  const w=(p.w[0]+p.w[1]*T)*DEG, O=(p.O[0]+p.O[1]*T)*DEG;
+  const M=L-w, wp=w-O, E=solveKepler(M,e);
+  const xv=a*(Math.cos(E)-e), yv=a*Math.sqrt(1-e*e)*Math.sin(E);
+  const cO=Math.cos(O),sO=Math.sin(O),cw=Math.cos(wp),sw=Math.sin(wp),cI=Math.cos(I),sI=Math.sin(I);
+  const x=(cO*cw-sO*sw*cI)*xv+(-cO*sw-sO*cw*cI)*yv;
+  const y=(sO*cw+cO*sw*cI)*xv+(-sO*sw+cO*cw*cI)*yv;
+  const z=(sw*sI)*xv+(cw*sI)*yv;
+  return new THREE.Vector3(x, z, -y);   // eclíptica -> Three.js (Y arriba)
+}
+
+/* ============================================================
+   3. TEXTURAS PROCEDURALES (canvas, sin archivos externos)
+   ============================================================ */
+function hash2(ix,iy,seed){
+  let h = (ix|0)*374761393 + (iy|0)*668265263 + (seed|0)*1442695041;
+  h = Math.imul(h ^ (h>>>13), 1274126177);
+  h = h ^ (h>>>16);
+  return (h>>>0)/4294967295;
+}
+function vnoise(x,y,period,seed){
+  const x0=Math.floor(x), y0=Math.floor(y), fx=x-x0, fy=y-y0;
+  const wx0=((x0%period)+period)%period, wx1=(((x0+1)%period)+period)%period;
+  const a=hash2(wx0,y0,seed),   b=hash2(wx1,y0,seed);
+  const c=hash2(wx0,y0+1,seed), d=hash2(wx1,y0+1,seed);
+  const ux=fx*fx*(3-2*fx), uy=fy*fy*(3-2*fy);
+  return a*(1-ux)*(1-uy)+b*ux*(1-uy)+c*(1-ux)*uy+d*ux*uy;
+}
+function fbm(lon,lat,baseP,seed){
+  let v=0,amp=0.5,p=baseP;
+  for(let o=0;o<5;o++){ v+=amp*vnoise(lon*p,lat*p,Math.max(1,Math.round(p)),seed+o*17); amp*=0.5; p*=2; }
+  return v;
+}
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+function mix(c1,c2,t){ return [c1[0]+(c2[0]-c1[0])*t, c1[1]+(c2[1]-c1[1])*t, c1[2]+(c2[2]-c1[2])*t]; }
+
+function makeTexture(tex, seed){
+  const W = tex.hi?1024:512, H = W/2;
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+  const ctx=cv.getContext('2d');
+  const img=ctx.createImageData(W,H);
+  const d=img.data;
+  for(let y=0;y<H;y++){
+    const lat=y/H;                 // 0=polo norte, 1=polo sur
+    const latC=Math.abs(lat-0.5)*2; // 0 ecuador, 1 polos
+    for(let x=0;x<W;x++){
+      const lon=x/W;
+      let r,g,b;
+      if(tex.kind==='gas'){
+        const turb=(fbm(lon,lat,tex.bands*2,seed)-0.5)*tex.turb;
+        let band=(Math.sin((lat+turb)*Math.PI*tex.bands)*0.5+0.5);
+        band=clamp(band+(fbm(lon,lat,16,seed+5)-0.5)*0.25,0,1);
+        const pal=tex.palette, fp=band*(pal.length-1), i0=Math.floor(fp), i1=Math.min(pal.length-1,i0+1);
+        let col=mix(pal[i0],pal[i1],fp-i0);
+        // Gran mancha (Júpiter / Neptuno)
+        if(tex.spot){
+          const sx=0.72, sy=0.62, dx=Math.min(Math.abs(lon-sx),1-Math.abs(lon-sx))/0.10, dy=(lat-sy)/0.05;
+          const dd=dx*dx+dy*dy;
+          if(dd<1){ const sc=tex.spotColor||[200,80,55]; col=mix(col,sc,(1-dd)*0.85); }
+        }
+        const sh=tex.soft?0.06:0.10;
+        const f=1+(fbm(lon,lat,40,seed+9)-0.5)*sh;
+        r=col[0]*f; g=col[1]*f; b=col[2]*f;
+      } else if(tex.kind==='earth'){
+        const e=fbm(lon,lat,7,seed);
+        const ice=latC>0.86? clamp((latC-0.86)/0.1,0,1):0;
+        if(e>0.52){
+          const h=(e-0.52)/0.48;
+          let land=mix([60,110,55],[120,100,70],clamp(h*1.4,0,1));
+          if(h>0.55) land=mix(land,[150,140,120],(h-0.55)/0.45);
+          r=land[0]; g=land[1]; b=land[2];
+        } else {
+          const dep=(0.52-e)/0.52;
+          const oc=mix([40,95,150],[15,45,95],dep);
+          r=oc[0]; g=oc[1]; b=oc[2];
+        }
+        if(ice>0){ r=mix([r,g,b],[245,248,252],ice)[0]; g=mix([r,g,b],[245,248,252],ice)[1]; b=245; }
+        // nubes
+        const cl=fbm(lon+3.1,lat,9,seed+21);
+        if(cl>0.6){ const t=(cl-0.6)/0.4*0.7; r=r+(245-r)*t; g=g+(248-g)*t; b=b+(255-b)*t; }
+      } else if(tex.kind==='sun'){
+        const n=fbm(lon,lat,18,seed)*0.6+fbm(lon,lat,48,seed+3)*0.4;
+        let col=mix([255,180,40],[255,245,200],clamp(n*1.3,0,1));
+        if(fbm(lon,lat,30,seed+7)>0.82){ col=mix(col,[150,70,10],0.6); } // manchas
+        r=col[0]; g=col[1]; b=col[2];
+      } else { // rocky
+        const base=tex.base;
+        let n=fbm(lon,lat,8,seed)*0.7+fbm(lon,lat,22,seed+4)*0.3;
+        let shade=0.65+0.6*n;
+        const cr=fbm(lon,lat,28,seed+13);
+        if(cr>(1-(tex.crater||0)*0.35)) shade*=0.6;           // cráteres
+        r=base[0]*shade; g=base[1]*shade; b=base[2]*shade;
+        if(tex.poles){ const ice=latC>0.84?clamp((latC-0.84)/0.12,0,1):0; if(ice>0){ r=r+(235-r)*ice; g=g+(238-g)*ice; b=b+(242-b)*ice; } }
+      }
+      const k=(y*W+x)*4;
+      d[k]=clamp(r,0,255); d[k+1]=clamp(g,0,255); d[k+2]=clamp(b,0,255); d[k+3]=255;
+    }
+  }
+  ctx.putImageData(img,0,0);
+  const t=new THREE.CanvasTexture(cv);
+  t.colorSpace=THREE.SRGBColorSpace;
+  t.anisotropy=4;
+  return t;
+}
+
+// Textura de anillo (perfil radial realista según el cuerpo)
+function makeRingTexture(kind){
+  const W=1024,H=4, cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+  const ctx=cv.getContext('2d'), img=ctx.createImageData(W,H), d=img.data;
+  for(let x=0;x<W;x++){
+    const u=x/W; let a=0, col=[210,196,160];
+    if(kind==='saturn'){
+      // C (tenue) · B (brillante) · división de Cassini · A (con hueco de Encke)
+      if(u<0.08) a=0;
+      else if(u<0.26) a=0.30+0.15*vnoise(u*120,0,120,3);          // anillo C
+      else if(u<0.58) a=0.80+0.18*Math.sin(u*180)*0.5+0.1*vnoise(u*160,1,160,5); // anillo B
+      else if(u<0.64) a=0.10;                                      // división de Cassini
+      else if(u<0.95){ a=0.62+0.16*vnoise(u*140,2,140,7); if(u>0.905&&u<0.925) a*=0.2; } // A + Encke
+      else a=Math.max(0,0.5*(1-(u-0.95)/0.05));
+      col=[214,198,158];
+    } else if(kind==='uranus'){
+      a=0.06; col=[120,124,130];
+      const lines=[0.2,0.35,0.5,0.62,0.74,0.88,0.97];             // anillos estrechos y oscuros
+      lines.forEach(L=>{ if(Math.abs(u-L)<0.012) a=0.55; });
+    } else { // haumea: un único anillo estrecho
+      a=Math.abs(u-0.55)<0.06?0.7:0.0; col=[225,222,214];
+    }
+    const f=1+(vnoise(u*60,3,60,9)-0.5)*0.15;
+    for(let y=0;y<H;y++){ const k=(y*W+x)*4; d[k]=col[0]*f; d[k+1]=col[1]*f; d[k+2]=col[2]*f; d[k+3]=clamp(a*255,0,255); }
+  }
+  ctx.putImageData(img,0,0);
+  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4; return t;
+}
+
+const earthClouds=makeCloudTexture();
+const sunDirWorld=new THREE.Vector3(1,0,0);   // dirección Tierra→Sol (mundo), para las luces nocturnas
+// Inyecta luces nocturnas de ciudades en la cara no iluminada de la Tierra
+function applyEarthShader(mat, seed){
+  const night=makeNightTexture(seed);
+  mat.onBeforeCompile=(sh)=>{
+    sh.uniforms.uSunDir={value:sunDirWorld};
+    sh.uniforms.uNight={value:night};
+    sh.vertexShader='varying vec3 vWN;\n'+sh.vertexShader.replace(
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\n vWN = normalize(mat3(modelMatrix)*objectNormal);');
+    sh.fragmentShader='uniform vec3 uSunDir; uniform sampler2D uNight; varying vec3 vWN;\n'+sh.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n float _ndl=dot(normalize(vWN),normalize(uSunDir));\n float _night=smoothstep(0.10,-0.18,_ndl);\n totalEmissiveRadiance += texture2D(uNight, vMapUv).rgb * _night * 2.4;');
+  };
+  mat.needsUpdate=true;
+}
+function buildRing(p, tilt, vr){
+  const rg=new THREE.RingGeometry(vr*p.ring[0],vr*p.ring[1],160);
+  const pos=rg.attributes.position, uv=rg.attributes.uv, v3=new THREE.Vector3();
+  for(let i=0;i<pos.count;i++){ v3.fromBufferAttribute(pos,i); const rr=(v3.length()-vr*p.ring[0])/(vr*(p.ring[1]-p.ring[0])); uv.setXY(i,rr,0.5); }
+  const tex=p.name==='Saturno'?saturnRingTex:(p.name==='Haumea'?haumeaRingTex:uranusRingTex);
+  const ring=new THREE.Mesh(rg,new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,transparent:true,opacity:0.95,depthWrite:false}));
+  ring.rotation.x=Math.PI/2; tilt.add(ring); p.ringMesh=ring;
+}
+const saturnRingTex=makeRingTexture('saturn');
+const uranusRingTex=makeRingTexture('uranus');
+const haumeaRingTex=makeRingTexture('haumea');
+
+function makeGlowTexture(color){
+  const s=128,c=document.createElement('canvas'); c.width=c.height=s;
+  const ctx=c.getContext('2d'), col=new THREE.Color(color);
+  const g=ctx.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2);
+  g.addColorStop(0,`rgba(${col.r*255|0},${col.g*255|0},${col.b*255|0},0.95)`);
+  g.addColorStop(0.25,`rgba(${col.r*255|0},${col.g*255|0},${col.b*255|0},0.35)`);
+  g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,s,s);
+  return new THREE.CanvasTexture(c);
+}
+
+// Nube de la Tierra (equirectangular, con transparencia)
+function makeCloudTexture(){
+  const W=1024,H=512, cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+  const ctx=cv.getContext('2d'), img=ctx.createImageData(W,H), d=img.data;
+  for(let y=0;y<H;y++){ const lat=y/H, latC=Math.abs(lat-0.5)*2;
+    for(let x=0;x<W;x++){ const lon=x/W;
+      let c=fbm(lon+1.7,lat,7,77)*0.6+fbm(lon+4.2,lat,14,91)*0.4;
+      c=clamp((c-0.46)/0.4,0,1);
+      c*=1-0.5*Math.pow(latC,3);                 // menos nube en los polos
+      const k=(y*W+x)*4; d[k]=d[k+1]=d[k+2]=255; d[k+3]=clamp(c*235,0,255);
+    }
+  }
+  ctx.putImageData(img,0,0);
+  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4; return t;
+}
+// Luces nocturnas de las ciudades (emisivo en la cara oscura)
+function makeNightTexture(seed){
+  const W=1024,H=512, cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+  const ctx=cv.getContext('2d'); ctx.fillStyle='#000'; ctx.fillRect(0,0,W,H);
+  const img=ctx.getImageData(0,0,W,H), d=img.data;
+  for(let y=0;y<H;y++){ const lat=y/H, latC=Math.abs(lat-0.5)*2;
+    for(let x=0;x<W;x++){ const lon=x/W;
+      const land=fbm(lon,lat,7,seed);            // mismas masas que la textura terrestre
+      if(land>0.52 && latC<0.85){
+        const dens=fbm(lon*1.3,lat*1.3,40,seed+50);
+        if(dens>0.74 && Math.random()<0.30){
+          const k=(y*W+x)*4; const b=120+Math.random()*135;
+          d[k]=b; d[k+1]=b*0.85; d[k+2]=b*0.55; d[k+3]=255;
+        }
+      }
+    }
+  }
+  ctx.putImageData(img,0,0);
+  const t=new THREE.CanvasTexture(cv); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+
+// Material de atmósfera: brillo de borde (Fresnel) muy realista en el limbo
+function atmosphereMaterial(color, radius){
+  const c=new THREE.Color(color);
+  return new THREE.ShaderMaterial({
+    uniforms:{ uColor:{value:c}, uPower:{value:3.2}, uIntensity:{value:0.9} },
+    vertexShader:`varying vec3 vN; varying vec3 vView;
+      void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal);
+        vView=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader:`uniform vec3 uColor; uniform float uPower; uniform float uIntensity;
+      varying vec3 vN; varying vec3 vView;
+      void main(){
+        // clamp evita base negativa por error de coma flotante -> pow() = NaN
+        float base=clamp(1.0-abs(dot(normalize(vN),normalize(vView))),0.0,1.0);
+        float f=clamp(pow(base,uPower)*uIntensity,0.0,1.0);
+        gl_FragColor=vec4(uColor,f); }`,
+    transparent:true, side:THREE.BackSide, blending:THREE.AdditiveBlending, depthWrite:false
+  });
+}
+const FLATTENING={Júpiter:0.065,Saturno:0.098,Urano:0.023,Neptuno:0.017,Tierra:0.0034};
+
+/* ============================================================
+   4. ESCENA
+   ============================================================ */
+const app=document.getElementById('app');
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(50, innerWidth/innerHeight, 0.001, 20000);
+camera.position.set(0,90,180);
+const renderer=new THREE.WebGLRenderer({antialias:true, logarithmicDepthBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.1;
+app.appendChild(renderer.domElement);
+
+// post-procesado: bloom físico para el Sol y los brillos
+const composer=new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth,innerHeight,{samples:4,type:THREE.HalfFloatType}));
+composer.addPass(new RenderPass(scene,camera));
+const bloomPass=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),0.45,0.7,0.9);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+
+const controls=new OrbitControls(camera, renderer.domElement);
+controls.enableDamping=true; controls.dampingFactor=0.06;
+controls.minDistance=0.4; controls.maxDistance=8000;
+
+scene.add(new THREE.AmbientLight(0xffffff,0.10));
+const sunLight=new THREE.PointLight(0xffffff,3.4,0,0.25);
+scene.add(sunLight);
+
+const AU=30;
+let logScale=true;
+function scaleDistance(au){ return logScale ? Math.log10(au*9+1)*26+6 : au*AU; }
+function bodyVisualRadius(km,isMoon){ return Math.max(Math.pow(km,0.32)*(isMoon?0.06:0.085), isMoon?0.12:0.4); }
+
+/* ---------- Fondo estelar + banda de la Vía Láctea ---------- */
+let starField;
+(function makeStars(){
+  const grp=new THREE.Group();
+  function layer(N,size,opacity,band){
+    const geo=new THREE.BufferGeometry(), pos=new Float32Array(N*3), col=new Float32Array(N*3);
+    for(let i=0;i<N;i++){
+      const r=3500+Math.random()*4500;
+      let th=Math.random()*Math.PI*2, ph;
+      if(band){ ph=Math.PI/2+(Math.random()-0.5)*0.5; } else { ph=Math.acos(2*Math.random()-1); }
+      // inclina la banda galáctica
+      let x=r*Math.sin(ph)*Math.cos(th), y=r*Math.cos(ph), z=r*Math.sin(ph)*Math.sin(th);
+      if(band){ const a=0.4; const ny=y*Math.cos(a)-z*Math.sin(a), nz=y*Math.sin(a)+z*Math.cos(a); y=ny; z=nz; }
+      pos[i*3]=x; pos[i*3+1]=y; pos[i*3+2]=z;
+      const t=Math.random();
+      const c=t<0.7?[1,1,1]:t<0.85?[0.7,0.8,1]:[1,0.85,0.7];
+      const b=0.5+Math.random()*0.5;
+      col[i*3]=c[0]*b; col[i*3+1]=c[1]*b; col[i*3+2]=c[2]*b;
+    }
+    geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+    const mat=new THREE.PointsMaterial({size,sizeAttenuation:false,vertexColors:true,map:makeGlowTexture(0xffffff),transparent:true,opacity,depthWrite:false});
+    grp.add(new THREE.Points(geo,mat));
+  }
+  layer(5000,1.7,0.9,false);
+  layer(1200,2.8,0.95,false);
+  layer(3000,1.9,0.55,true);   // banda galáctica
+  starField=grp; scene.add(grp);
+})();
+
+/* ---------- Cielo real: estrellas brillantes y constelaciones ----------
+   Posiciones reales (ascensión recta / declinación J2000) transformadas al
+   plano eclíptico de la escena. */
+const SKY_R=6500, ECL=23.4393*DEG;
+function eqToScene(raH,decD,R){
+  const ra=raH*15*DEG, dec=decD*DEG;
+  const xe=Math.cos(dec)*Math.cos(ra), ye=Math.cos(dec)*Math.sin(ra), ze=Math.sin(dec);
+  const xc=xe, yc=ye*Math.cos(ECL)+ze*Math.sin(ECL), zc=-ye*Math.sin(ECL)+ze*Math.cos(ECL);
+  return new THREE.Vector3(xc, zc, -yc).multiplyScalar(R);
+}
+// clave:[RA(h), Dec(°), magnitud, color, nombre visible]
+const STARS={
+  Sirio:[6.752,-16.716,-1.46,0x9bb0ff,'Sirio'], Canopus:[6.399,-52.696,-0.74,0xfff4e8,'Canopus'],
+  RigilKent:[14.660,-60.835,-0.27,0xfff2cc,'α Centauri'], Arturo:[14.261,19.182,-0.05,0xffd2a1,'Arturo'],
+  Vega:[18.616,38.784,0.03,0x9bb0ff,'Vega'], Capella:[5.278,45.998,0.08,0xfff2cc,'Capella'],
+  Rigel:[5.242,-8.202,0.13,0x9bb0ff,'Rigel'], Procyon:[7.655,5.225,0.34,0xfff8ee,'Proción'],
+  Betelgeuse:[5.919,7.407,0.42,0xff9d6e,'Betelgeuse'], Achernar:[1.629,-57.237,0.46,0x9bb0ff,'Achernar'],
+  Hadar:[14.064,-60.373,0.61,0x9bb0ff,'Hadar'], Altair:[19.846,8.868,0.77,0xfff8ee,'Altair'],
+  Aldebaran:[4.599,16.509,0.85,0xffd2a1,'Aldebarán'], Antares:[16.490,-26.432,1.09,0xff9d6e,'Antares'],
+  Spica:[13.420,-11.161,1.04,0x9bb0ff,'Spica'], Pollux:[7.755,28.026,1.14,0xffd2a1,'Pólux'],
+  Fomalhaut:[22.961,-29.622,1.16,0xfff8ee,'Fomalhaut'], Deneb:[20.690,45.280,1.25,0xeef0ff,'Deneb'],
+  Regulus:[10.139,11.967,1.35,0x9bb0ff,'Régulo'], Castor:[7.577,31.888,1.58,0xfff8ee,'Cástor'],
+  Bellatrix:[5.418,6.350,1.64,0x9bb0ff], Elnath:[5.438,28.608,1.65,0xeef0ff],
+  Alnilam:[5.604,-1.202,1.69,0x9bb0ff], Alnitak:[5.679,-1.943,1.74,0x9bb0ff], Mintaka:[5.533,-0.299,2.23,0x9bb0ff],
+  Saiph:[5.796,-9.670,2.06,0x9bb0ff], Dubhe:[11.062,61.751,1.79,0xffd2a1], Merak:[11.031,56.382,2.37,0xffffff],
+  Phecda:[11.897,53.695,2.44,0xffffff], Megrez:[12.257,57.033,3.31,0xffffff], Alioth:[12.900,55.960,1.77,0xffffff],
+  Mizar:[13.399,54.925,2.27,0xffffff], Alkaid:[13.792,49.313,1.86,0x9bb0ff], Polaris:[2.530,89.264,1.98,0xfff2cc,'Polar'],
+  Schedar:[0.675,56.537,2.24,0xffd2a1], Caph:[0.153,59.150,2.28,0xffffff], GammaCas:[0.945,60.717,2.47,0x9bb0ff],
+  Ruchbah:[1.430,60.235,2.68,0xffffff], Segin:[1.906,63.670,3.35,0x9bb0ff],
+  Acrux:[12.443,-63.099,0.77,0x9bb0ff,'Acrux'], Mimosa:[12.795,-59.689,1.25,0x9bb0ff], Gacrux:[12.519,-57.113,1.63,0xff9d6e],
+  DeltaCru:[12.252,-58.749,2.79,0x9bb0ff], Shaula:[17.560,-37.104,1.62,0x9bb0ff], Sargas:[17.622,-42.998,1.86,0xfff2cc],
+  Dschubba:[16.005,-22.622,2.29,0x9bb0ff], Sadr:[20.371,40.257,2.23,0xfff8ee], Gienah:[20.770,33.970,2.48,0xffd2a1],
+  Albireo:[19.512,27.960,3.05,0xffd2a1], DeltaCyg:[19.749,45.131,2.87,0xeef0ff]
+};
+const CONSTS=[
+  {name:'Orión', lines:[['Betelgeuse','Bellatrix'],['Bellatrix','Mintaka'],['Mintaka','Alnilam'],['Alnilam','Alnitak'],['Alnitak','Betelgeuse'],['Mintaka','Rigel'],['Alnitak','Saiph'],['Rigel','Saiph']]},
+  {name:'Osa Mayor', lines:[['Dubhe','Merak'],['Merak','Phecda'],['Phecda','Megrez'],['Megrez','Dubhe'],['Megrez','Alioth'],['Alioth','Mizar'],['Mizar','Alkaid']]},
+  {name:'Casiopea', lines:[['Caph','Schedar'],['Schedar','GammaCas'],['GammaCas','Ruchbah'],['Ruchbah','Segin']]},
+  {name:'Cruz del Sur', lines:[['Acrux','Gacrux'],['Mimosa','DeltaCru']]},
+  {name:'Escorpio', lines:[['Dschubba','Antares'],['Antares','Shaula'],['Shaula','Sargas']]},
+  {name:'Cisne', lines:[['Deneb','Sadr'],['Sadr','Albireo'],['Gienah','Sadr'],['Sadr','DeltaCyg']]}
+];
+const brightStars=(function(){
+  const grp=new THREE.Group();
+  // tres cubos de tamaño según magnitud
+  [[-2,0.7,4.2],[0.7,1.6,3.0],[1.6,4,2.0]].forEach(([m0,m1,size])=>{
+    const ps=[],cs=[];
+    Object.values(STARS).forEach(s=>{ if(s[2]>=m0&&s[2]<m1){
+      const v=eqToScene(s[0],s[1],SKY_R); ps.push(v.x,v.y,v.z);
+      const c=new THREE.Color(s[3]); const b=clamp(1.3-s[2]*0.18,0.45,1.1); cs.push(c.r*b,c.g*b,c.b*b);
+    }});
+    if(!ps.length) return;
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(ps,3));
+    g.setAttribute('color',new THREE.Float32BufferAttribute(cs,3));
+    grp.add(new THREE.Points(g,new THREE.PointsMaterial({size,sizeAttenuation:false,vertexColors:true,map:makeGlowTexture(0xffffff),transparent:true,depthWrite:false})));
+  });
+  scene.add(grp); return grp;
+})();
+const constLines=(function(){
+  const pts=[];
+  CONSTS.forEach(c=>c.lines.forEach(([a,b])=>{
+    if(STARS[a]&&STARS[b]){ pts.push(eqToScene(STARS[a][0],STARS[a][1],SKY_R)); pts.push(eqToScene(STARS[b][0],STARS[b][1],SKY_R)); }
+  }));
+  const seg=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({color:0x4a6da8,transparent:true,opacity:0.5}));
+  seg.visible=false; scene.add(seg); return seg;   // oculto hasta activar el toggle
+})();
+// etiquetas de las estrellas con nombre
+const skyLabels=[];
+Object.values(STARS).forEach(s=>{ if(s[4]){
+  const el=document.createElement('div'); el.className='label'; el.style.color='#aebfe0'; el.style.fontSize='10px';
+  el.textContent=s[4]; app.appendChild(el);
+  skyLabels.push({el, pos:eqToScene(s[0],s[1],SKY_R)});
+}});
+
+/* ---------- Rejilla del plano de la eclíptica ---------- */
+const eclipticGrid=(function(){
+  const g=new THREE.PolarGridHelper(100,16,8,96,0x2a3a5a,0x1d2840);
+  g.material.transparent=true; g.material.opacity=0.5;
+  scene.add(g); g.visible=false; return g;
+})();
+
+/* ---------- Sol: rotación (25,4 d, eje 7,25°) + bamboleo baricéntrico ---------- */
+const sunRadius=3.4;
+const sunSystem=new THREE.Group(); scene.add(sunSystem);
+const sunTilt=new THREE.Group(); sunTilt.rotation.z=7.25*DEG; sunSystem.add(sunTilt);
+const sunMat=new THREE.MeshBasicMaterial({map:makeTexture({kind:'sun'},1)});
+const sun=new THREE.Mesh(new THREE.SphereGeometry(sunRadius,64,48),sunMat);
+sunTilt.add(sun);
+const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture(0xffcc55),transparent:true,opacity:0.8,blending:THREE.AdditiveBlending,depthWrite:false}));
+sunGlow.scale.set(13,13,1); sunSystem.add(sunGlow);
+const sunCorona=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlowTexture(0xffaa33),transparent:true,opacity:0.35,blending:THREE.AdditiveBlending,depthWrite:false}));
+sunCorona.scale.set(30,30,1); sunSystem.add(sunCorona);
+// protuberancias solares: arcos de plasma en el limbo
+const sunProms=new THREE.Group(); sunTilt.add(sunProms);
+const promTex=makeGlowTexture(0xff6622);
+for(let i=0;i<11;i++){
+  const ph=Math.acos(2*((i+0.5)/11)-1), th=i*2.39996;   // distribución en espiral
+  const dir=new THREE.Vector3(Math.sin(ph)*Math.cos(th),Math.cos(ph),Math.sin(ph)*Math.sin(th));
+  const pr=new THREE.Sprite(new THREE.SpriteMaterial({map:promTex,color:0xff5a22,transparent:true,opacity:0.55,blending:THREE.AdditiveBlending,depthWrite:false}));
+  const s=0.8+Math.sin(i*1.7)*0.4+0.9;
+  pr.scale.set(s,s,1); pr.position.copy(dir).multiplyScalar(sunRadius*1.02);
+  sunProms.add(pr);
+}
+
+/* El Sol no está quieto: orbita el baricentro del sistema solar, arrastrado
+   sobre todo por Júpiter y Saturno. Desplazamiento real ≤ ~0,0075 UA (~1,6
+   radios solares). Se muestra a la escala VISUAL del Sol (K_SUN), de modo
+   que la relación bamboleo/tamaño solar es la física real. */
+const MASS={Mercurio:1.660e-7,Venus:2.448e-6,Tierra:3.040e-6,Marte:3.227e-7,Júpiter:9.546e-4,Saturno:2.858e-4,Urano:4.366e-5,Neptuno:5.151e-5};
+const MASS_TOTAL=Object.values(MASS).reduce((s,m)=>s+m,0);
+const K_SUN=sunRadius/0.00465;     // radio visual / radio solar real en UA
+function sunBarycentricOffset(T,target){
+  target.set(0,0,0);
+  PLANET_ORDER.forEach(n=>{ target.addScaledVector(planetPosition(PLANETS[n],T), MASS[n]); });
+  return target.multiplyScalar(-1/(1+MASS_TOTAL));
+}
+// estela del Sol respecto al baricentro: últimos 60 años (espirógrafo real)
+const sunTrail=(function(){
+  const pts=[], now=new Date();
+  for(let i=0;i<=720;i++){
+    const t=new Date(now.getTime()-(720-i)*30.44*86400000);
+    pts.push(sunBarycentricOffset(julianCenturies(t), new THREE.Vector3()).multiplyScalar(K_SUN));
+  }
+  const line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineBasicMaterial({color:0xffd27a,transparent:true,opacity:0.55}));
+  scene.add(line); return line;
+})();
+// marcador del baricentro (origen)
+const baryMarker=(function(){
+  const s=1.3, g=new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(-s,0,0),new THREE.Vector3(s,0,0),
+    new THREE.Vector3(0,-s,0),new THREE.Vector3(0,s,0),
+    new THREE.Vector3(0,0,-s),new THREE.Vector3(0,0,s)]);
+  const m=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0.55}));
+  scene.add(m); return m;
+})();
+// ápex solar: dirección del viaje del Sol alrededor de la Vía Láctea (~230 km/s)
+const APEX_DIR=new THREE.Vector3(0.104,0.80,0.59).normalize();
+const apexArrow=new THREE.ArrowHelper(APEX_DIR,new THREE.Vector3(0,0,0),20,0x86c5ff,2.6,1.2);
+apexArrow.line.material.transparent=true; apexArrow.line.material.opacity=0.7;
+apexArrow.cone.material.transparent=true; apexArrow.cone.material.opacity=0.7;
+scene.add(apexArrow);
+const apexLabel=document.createElement('div');
+apexLabel.className='label comet'; apexLabel.textContent='Ápex solar · ~230 km/s';
+app.appendChild(apexLabel);
+
+/* ============================================================
+   5. CONSTRUCCIÓN
+   ============================================================ */
+const bodies=[];        // {name, mesh, type, data, parent}
+const labelEls={};
+const orbitLines=[];
+const moonGroups=[];
+
+function makeLabel(name,type){
+  const el=document.createElement('div');
+  el.className='label'+(type==='moon'?' moon':type==='comet'?' comet':type==='asteroid'?' moon':'');
+  el.textContent=name; app.appendChild(el); labelEls[name]=el; return el;
+}
+
+function buildPlanetOrbit(p, samples){
+  // Se muestrea en anomalía verdadera (ángulo recorrido), no en tiempo: un
+  // cometa cruza el perihelio en semanas y el muestreo temporal dejaría ahí
+  // segmentos rectos. Así la curva es suave también en órbitas muy excéntricas.
+  const pts=[], T0=julianCenturies(new Date()), N=samples||256;
+  const a=p.a[0]+p.a[1]*T0, e=p.e[0]+p.e[1]*T0;
+  const I=(p.I[0]+p.I[1]*T0)*DEG, w=(p.w[0]+p.w[1]*T0)*DEG, O=(p.O[0]+p.O[1]*T0)*DEG;
+  const wp=w-O;
+  const cO=Math.cos(O),sO=Math.sin(O),cw=Math.cos(wp),sw=Math.sin(wp),cI=Math.cos(I),sI=Math.sin(I);
+  for(let i=0;i<=N;i++){
+    const nu=(i/N)*Math.PI*2;
+    const r=a*(1-e*e)/(1+e*Math.cos(nu));
+    const xv=r*Math.cos(nu), yv=r*Math.sin(nu);
+    const x=(cO*cw-sO*sw*cI)*xv+(-cO*sw-sO*cw*cI)*yv;
+    const y=(sO*cw+cO*sw*cI)*xv+(-sO*sw+cO*cw*cI)*yv;
+    const z=(sw*sI)*xv+(cw*sI)*yv;
+    const pos=new THREE.Vector3(x,z,-y);
+    const au=pos.length(); pos.multiplyScalar(scaleDistance(au)/au); pts.push(pos);
+  }
+  const geo=new THREE.BufferGeometry().setFromPoints(pts);
+  const mat=new THREE.LineBasicMaterial({color:p.color,transparent:true,opacity:0.4});
+  const line=new THREE.Line(geo,mat); scene.add(line); orbitLines.push(line); return line;
+}
+function buildMoonOrbit(moon,r){
+  const N=128,pts=[];
+  for(let i=0;i<=N;i++){ const a=(i/N)*Math.PI*2; pts.push(new THREE.Vector3(Math.cos(a)*r,0,Math.sin(a)*r)); }
+  const geo=new THREE.BufferGeometry().setFromPoints(pts);
+  const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color:moon.color,transparent:true,opacity:0.32}));
+  line.rotation.x=(moon.incl||0)*DEG; return line;
+}
+function moonOrbitRadius(planet,moon){
+  const pr=bodyVisualRadius(planet.radiusKm,false);
+  return pr+Math.log10(moon.aKm/planet.radiusKm+1)*1.6+0.6;
+}
+// Construye el sistema de lunas de un cuerpo (planeta o planeta enano).
+function buildMoons(p, tilt, anchor, eq){
+  const mg=new THREE.Group(); (eq?tilt:anchor).add(mg); moonGroups.push(mg); p.moonGroup=mg;
+  Object.keys(p.moons).forEach(mn=>{
+    const m=p.moons[mn]; m.name=mn;
+    const r=moonOrbitRadius(p,m); m.orbitR=r;
+    const mvr=bodyVisualRadius(m.radiusKm,true);
+    const mmat=m.tex?new THREE.MeshStandardMaterial({map:makeTexture(m.tex,mn.length+3),roughness:0.92,metalness:0})
+                    :new THREE.MeshStandardMaterial({color:m.color,roughness:0.92,metalness:0});
+    const mmesh=new THREE.Mesh(new THREE.SphereGeometry(mvr,28,28),mmat);
+    mmesh.castShadow=mmesh.receiveShadow=false;
+    mmesh.userData={name:mn,type:'moon',data:m,parent:p};
+    mg.add(mmesh); m.mesh=mmesh;
+    if(m.atmo){
+      const atm=new THREE.Mesh(new THREE.SphereGeometry(mvr*1.12,24,24),atmosphereMaterial(m.atmo,mvr*1.12));
+      mmesh.add(atm);
+    }
+    mg.add(buildMoonOrbit(m,r));
+    bodies.push({name:mn,mesh:mmesh,type:'moon',data:m,parent:p}); makeLabel(mn,'moon');
+  });
+}
+
+PLANET_ORDER.forEach(name=>{
+  const p=PLANETS[name]; p.name=name;
+  p.orbitLine=buildPlanetOrbit(p);
+
+  // anchor (posición heliocéntrica) -> tilt (oblicuidad) -> mesh (giro propio)
+  const anchor=new THREE.Group(); scene.add(anchor); p.anchor=anchor;
+  const tilt=new THREE.Group(); tilt.rotation.z=(p.tilt||0)*DEG; anchor.add(tilt); p.tilt3=tilt;
+
+  const vr=bodyVisualRadius(p.radiusKm,false); p.vr=vr;
+  const mat=new THREE.MeshStandardMaterial({map:makeTexture(p.tex,name.length+7),roughness:p.tex.kind==='gas'?0.95:0.82,metalness:0});
+  if(name==='Tierra') applyEarthShader(mat, name.length+7);
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(vr,64,48),mat);
+  mesh.scale.y=1-(FLATTENING[name]||0);   // achatamiento por rotación
+  mesh.userData={name,type:'planet',data:p};
+  tilt.add(mesh); p.mesh=mesh;
+  bodies.push({name,mesh,type:'planet',data:p}); makeLabel(name,'planet');
+
+  // capa de nubes independiente de la Tierra
+  if(name==='Tierra'){
+    const cl=new THREE.Mesh(new THREE.SphereGeometry(vr*1.012,48,32),
+      new THREE.MeshStandardMaterial({map:earthClouds,transparent:true,opacity:0.92,depthWrite:false,roughness:1}));
+    tilt.add(cl); p.cloudMesh=cl;
+  }
+  // atmósfera de borde (Fresnel)
+  if(p.atmo){
+    const atm=new THREE.Mesh(new THREE.SphereGeometry(vr*1.05,48,32),atmosphereMaterial(p.atmo,vr*1.05));
+    atm.scale.y=mesh.scale.y; mesh.add(atm);
+  }
+  // anillos en el plano ecuatorial (heredan la inclinación axial)
+  if(p.ring) buildRing(p,tilt,vr);
+
+  // lunas: las de Marte/Júpiter/Saturno/Urano orbitan en el plano ecuatorial
+  // de su planeta (heredan la oblicuidad); la Luna y Tritón van casi por la eclíptica
+  if(p.moons) buildMoons(p, tilt, anchor, !(name==='Tierra'||name==='Neptuno'));
+});
+
+/* ---------- Planetas enanos (esferas con textura, lunas y anillos) ---------- */
+DWARF_ORDER.forEach(name=>{
+  const p=DWARFS[name]; p.name=name;
+  p.orbitLine=buildPlanetOrbit(p);
+  const anchor=new THREE.Group(); scene.add(anchor); p.anchor=anchor;
+  const tilt=new THREE.Group(); tilt.rotation.z=(p.tilt||0)*DEG; anchor.add(tilt); p.tilt3=tilt;
+  const vr=bodyVisualRadius(p.radiusKm,false)*0.8; p.vr=vr;
+  const mesh=new THREE.Mesh(new THREE.SphereGeometry(vr,40,32),
+    new THREE.MeshStandardMaterial({map:makeTexture(p.tex,name.length+11),roughness:0.9,metalness:0}));
+  // Haumea: elipsoide alargado por su rotación ultrarrápida
+  if(p.elong) mesh.scale.set(1.45,0.62,1.0);
+  mesh.userData={name,type:'dwarf',data:p}; tilt.add(mesh); p.mesh=mesh;
+  bodies.push({name,mesh,type:'dwarf',data:p}); makeLabel(name,'planet');
+  if(p.ring) buildRing(p,tilt,vr);
+  if(p.moons) buildMoons(p, tilt, anchor, true);
+});
+
+/* ---------- Asteroides (cuerpos rocosos irregulares) ---------- */
+ASTEROID_ORDER.forEach(name=>{
+  const p=ASTEROIDS[name]; p.name=name;
+  p.orbitLine=buildPlanetOrbit(p);
+  const vr=bodyVisualRadius(p.radiusKm,true)*1.1;
+  const mesh=new THREE.Mesh(new THREE.IcosahedronGeometry(vr,1),
+    new THREE.MeshStandardMaterial({color:p.color,roughness:0.95,flatShading:true}));
+  mesh.userData={name,type:'asteroid',data:p}; scene.add(mesh); p.mesh=mesh;
+  bodies.push({name,mesh,type:'asteroid',data:p}); makeLabel(name,'asteroid');
+});
+
+/* ---------- Cometas (núcleo + cola anti-solar) ---------- */
+const cometTailTex=makeGlowTexture(0xbfe0ff);
+COMET_ORDER.forEach(name=>{
+  const p=COMETS[name]; p.name=name;
+  p.orbitLine=buildPlanetOrbit(p,512);
+  const grp=new THREE.Group(); scene.add(grp); p.anchor=grp;
+  const nuc=new THREE.Mesh(new THREE.IcosahedronGeometry(0.35,0),new THREE.MeshStandardMaterial({color:0xdfeaf5,roughness:1,emissive:0x223344,emissiveIntensity:0.4}));
+  nuc.userData={name,type:'comet',data:p}; grp.add(nuc); p.mesh=nuc;
+  // coma (glow)
+  const coma=new THREE.Sprite(new THREE.SpriteMaterial({map:cometTailTex,transparent:true,opacity:0.8,blending:THREE.AdditiveBlending,depthWrite:false}));
+  coma.scale.set(2.4,2.4,1); grp.add(coma); p.coma=coma;
+  // cola: cono que se orienta cada frame
+  const tail=new THREE.Mesh(new THREE.ConeGeometry(1.4,10,18,1,true),
+    new THREE.MeshBasicMaterial({color:p.color,transparent:true,opacity:0.32,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  tail.geometry.translate(0,5,0);    // base en el núcleo, extendida en +Y
+  grp.add(tail); p.tail=tail;
+  bodies.push({name,mesh:nuc,type:'comet',data:p}); makeLabel(name,'comet');
+});
+
+/* ---------- Cinturones de partículas (animados) ---------- */
+function makeBeltData(N,auMin,auMax,inclMax,eMax,gaps){
+  const arr=[];
+  let guard=0;
+  while(arr.length<N && guard++<N*20){
+    const au=auMin+Math.random()*(auMax-auMin);
+    // huecos de Kirkwood (resonancias con Júpiter: 3:1, 5:2, 7:3, 2:1)
+    if(gaps && gaps.some(g=>Math.abs(au-g)<0.018)) continue;
+    arr.push({au, ang0:Math.random()*Math.PI*2, incl:(Math.random()-0.5)*inclMax*DEG,
+      node:Math.random()*Math.PI*2, e:Math.random()*eMax});
+  }
+  return arr;
+}
+// Troyanos: comparten la órbita de Júpiter, agrupados a ±60° (puntos L4/L5)
+const JUP_A=5.2028, JUP_MM=2*Math.PI/(365.25*Math.pow(JUP_A,1.5)), JUP_L0=34.396;
+function makeTrojanData(N,centerDeg){
+  const arr=[];
+  for(let i=0;i<N;i++){
+    arr.push({au:JUP_A+(Math.random()-0.5)*0.45, ang0:(centerDeg+(Math.random()-0.5)*44)*DEG,
+      incl:(Math.random()-0.5)*28*DEG, node:0, e:0, fixedMM:JUP_MM});
+  }
+  return arr;
+}
+const KIRKWOOD=[2.50,2.82,2.95,3.27];
+const mainBeltData=makeBeltData(2800,2.1,3.3,18,0.18,KIRKWOOD);
+const kuiperBeltData=makeBeltData(1800,30,49,22,0.20);
+const greeksData=makeTrojanData(650,JUP_L0+60);   // L4, delante de Júpiter
+const trojansData=makeTrojanData(650,JUP_L0-60);  // L5, detrás
+const beltDotTex=makeGlowTexture(0xffffff);   // punto suave circular
+
+let mainBelt,kuiperBelt,greeks,trojans,beltList;
+function buildBelt(data,color,size){
+  const n=data.length, geo=new THREE.BufferGeometry(), pos=new Float32Array(n*3);
+  const a=new Float32Array(n), mm=new Float32Array(n), ang0=new Float32Array(n), rr=new Float32Array(n);
+  const cosI=new Float32Array(n), sinI=new Float32Array(n), cosN=new Float32Array(n), sinN=new Float32Array(n);
+  data.forEach((dd,i)=>{
+    a[i]=dd.au; ang0[i]=dd.ang0;
+    rr[i]=scaleDistance(dd.au*(1-dd.e*0.5));
+    mm[i]=dd.fixedMM||((2*Math.PI)/(365.25*Math.pow(dd.au,1.5)));   // rad/día
+    cosI[i]=Math.cos(dd.incl); sinI[i]=Math.sin(dd.incl);
+    cosN[i]=Math.cos(dd.node); sinN[i]=Math.sin(dd.node);
+  });
+  geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  const mat=new THREE.PointsMaterial({color,size,sizeAttenuation:true,map:beltDotTex,transparent:true,opacity:0.85,depthWrite:false});
+  const pts=new THREE.Points(geo,mat);
+  pts.userData={a,mm,ang0,rr,cosI,sinI,cosN,sinN,n};
+  scene.add(pts); return pts;
+}
+function buildBelts(){
+  mainBelt=buildBelt(mainBeltData,0xb9a07a,0.75);
+  kuiperBelt=buildBelt(kuiperBeltData,0x7d8aa0,0.65);
+  greeks=buildBelt(greeksData,0x9fb56a,0.85);
+  trojans=buildBelt(trojansData,0xb59f6a,0.85);
+  beltList=[mainBelt,kuiperBelt,greeks,trojans];
+}
+function animateBelt(belt,days){
+  const u=belt.userData, pos=belt.geometry.attributes.position.array;
+  for(let i=0;i<u.n;i++){
+    const A=u.ang0[i]+u.mm[i]*days, r=u.rr[i];
+    const ca=Math.cos(A), sa=Math.sin(A);
+    let xo=ca*r, zo=sa*r;
+    const y=zo*u.sinI[i]; zo*=u.cosI[i];
+    pos[i*3]=xo*u.cosN[i]-zo*u.sinN[i];
+    pos[i*3+1]=y;
+    pos[i*3+2]=xo*u.sinN[i]+zo*u.cosN[i];
+  }
+  belt.geometry.attributes.position.needsUpdate=true;
+}
+buildBelts();
+
+/* ============================================================
+   6. TIEMPO Y ACTUALIZACIÓN
+   ============================================================ */
+let simDate=new Date(), speed=0, playing=true, lastReal=performance.now();
+function daysPerSecond(){
+  const x=speed; if(Math.abs(x)<0.05) return 'real';
+  return (x<0?-1:1)*Math.pow(10,Math.abs(x)-1.3);
+}
+
+const _v=new THREE.Vector3(), _up=new THREE.Vector3(0,1,0), _q=new THREE.Quaternion(), _w=new THREE.Vector3();
+let showSunMotion=true;
+
+// Actualiza un cuerpo tipo planeta (planeta o planeta enano): posición,
+// giro, nubes, dirección al Sol (Tierra) y lunas.
+function updatePlanetLike(p,T,d2000){
+  const pos=planetPosition(p,T); const au=pos.length(); pos.multiplyScalar(scaleDistance(au)/au);
+  p.anchor.position.copy(pos);
+  p.mesh.rotation.y=(d2000*24/Math.abs(p.dayHours))*Math.PI*2%(Math.PI*2);
+  if(p.cloudMesh) p.cloudMesh.rotation.y=p.mesh.rotation.y*1.04+0.4;   // nubes a la deriva
+  if(p.name==='Tierra') sunDirWorld.copy(sunSystem.position).sub(p.anchor.position).normalize();
+  if(p.moons){
+    Object.keys(p.moons).forEach(mn=>{
+      const m=p.moons[mn];
+      // longitud media anclada a J2000 (fase orbital real aproximada)
+      const lam=((m.L0||0)*DEG)+(d2000/m.periodDays)*Math.PI*2;
+      const inc=(m.incl||0)*DEG, r=m.orbitR;
+      m.mesh.position.set(Math.cos(lam)*r, Math.sin(lam)*r*Math.sin(inc), -Math.sin(lam)*r*Math.cos(inc));
+      m.mesh.rotation.y=lam;   // acoplamiento de marea: misma cara al planeta
+    });
+  }
+}
+
+function updateBodies(){
+  const T=julianCenturies(simDate), d2000=(simDate.getTime()-J2000)/86400000;
+
+  // Sol: rotación sidérea de Carrington (25,38 d) y bamboleo baricéntrico
+  sun.rotation.y=(d2000/25.38)*Math.PI*2;
+  if(showSunMotion){
+    sunBarycentricOffset(T,_w).multiplyScalar(K_SUN);
+    sunSystem.position.copy(_w);
+  } else sunSystem.position.set(0,0,0);
+  sunLight.position.copy(sunSystem.position);
+  apexArrow.position.copy(sunSystem.position);
+  sunProms.rotation.y=sun.rotation.y;   // las protuberancias giran con el Sol
+
+  PLANET_ORDER.forEach(name=>updatePlanetLike(PLANETS[name],T,d2000));
+  DWARF_ORDER.forEach(name=>updatePlanetLike(DWARFS[name],T,d2000));
+
+  ASTEROID_ORDER.forEach(name=>{
+    const p=ASTEROIDS[name];
+    const pos=planetPosition(p,T); const au=pos.length(); pos.multiplyScalar(scaleDistance(au)/au);
+    p.mesh.position.copy(pos);
+    p.mesh.rotation.y=(d2000*24/Math.abs(p.dayHours))*Math.PI*2%(Math.PI*2);
+  });
+
+  COMET_ORDER.forEach(name=>{
+    const p=COMETS[name];
+    const raw=planetPosition(p,T); const au=raw.length();
+    const pos=raw.clone().multiplyScalar(scaleDistance(au)/au);
+    p.anchor.position.copy(pos);
+    // cola: dirección opuesta al Sol; longitud/brillo crecen al acercarse
+    _v.copy(pos).sub(sunSystem.position).normalize();
+    _q.setFromUnitVectors(_up,_v); p.tail.quaternion.copy(_q);
+    const near=clamp(2.2/(au+0.6),0,1);          // ~1 cerca del Sol, ~0 lejos
+    // la cola solo existe si el Sol sublima el hielo (≲ 3-4 UA)
+    p.tail.visible=near>0.35;
+    const len=3+near*20, wid=0.5+near*1.4;
+    p.tail.scale.set(wid,len/10,wid);
+    p.tail.material.opacity=(near-0.35)*0.5;
+    p.coma.scale.setScalar(1.0+near*3.0);
+    p.coma.material.opacity=0.15+near*0.6;
+  });
+
+  if(playing){
+    // mantener animadas las partículas de los cinturones y troyanos
+    beltList.forEach(b=>animateBelt(b,d2000));
+  }
+}
+
+/* ============================================================
+   7. INTERFAZ
+   ============================================================ */
+const dateLabel=document.getElementById('dateLabel');
+const speedVal=document.getElementById('speedVal');
+const speedSlider=document.getElementById('speed');
+const playBtn=document.getElementById('playBtn');
+const nowBtn=document.getElementById('nowBtn');
+
+function fmtDate(d){ return d.toLocaleString('es-ES',{year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'}); }
+function fmtSpeed(){
+  const v=daysPerSecond(); if(v==='real') return 'Tiempo real';
+  const a=Math.abs(v); let s;
+  if(a<1) s=(a*24).toFixed(1)+' h/s';
+  else if(a<60) s=a.toFixed(1)+' d/s';
+  else if(a<800) s=(a/30.44).toFixed(1)+' mes/s';
+  else s=(a/365.25).toFixed(2)+' años/s';
+  return (v<0?'−':'')+s;
+}
+speedSlider.addEventListener('input',()=>{ speed=parseFloat(speedSlider.value); speedVal.textContent=fmtSpeed(); });
+playBtn.addEventListener('click',()=>{ playing=!playing; playBtn.textContent=playing?'⏸ Pausa':'▶ Reanudar'; });
+nowBtn.addEventListener('click',()=>{ simDate=new Date(); speed=0; speedSlider.value=0; speedVal.textContent=fmtSpeed(); });
+
+// presets de velocidad (días simulados por segundo real)
+function setSpeedDaysPerSec(T){
+  if(T<=0) speed=0; else { speed=Math.log10(T)+1.3; if(speed<0.05) speed=0.05; if(speed>8) speed=8; }
+  speedSlider.value=speed; speedVal.textContent=fmtSpeed();
+}
+document.querySelectorAll('#speedPresets button').forEach(b=>b.addEventListener('click',()=>setSpeedDaysPerSec(parseFloat(b.dataset.d))));
+
+// selector de fecha
+const dateInput=document.getElementById('dateInput');
+function toLocalInput(d){ const p=n=>String(n).padStart(2,'0');
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes()); }
+dateInput.addEventListener('change',()=>{ const nd=new Date(dateInput.value); if(!isNaN(nd.getTime())) simDate=nd; });
+dateInput.value=toLocalInput(simDate);   // valor inicial
+
+// presets de cámara
+function setView(kind){
+  const t=controls.target, dist=Math.max(camera.position.distanceTo(t),1.2);
+  if(kind==='top') camera.position.set(t.x, t.y+dist, t.z+dist*0.0008);
+  else if(kind==='edge') camera.position.set(t.x+dist, t.y+dist*0.02, t.z);
+  else camera.position.set(t.x+dist*0.55, t.y+dist*0.5, t.z+dist*0.72);
+  ['vPersp','vTop','vEdge'].forEach(id=>document.getElementById(id).classList.remove('active'));
+  document.getElementById(kind==='top'?'vTop':kind==='edge'?'vEdge':'vPersp').classList.add('active');
+}
+document.getElementById('vPersp').addEventListener('click',()=>setView('persp'));
+document.getElementById('vTop').addEventListener('click',()=>setView('top'));
+document.getElementById('vEdge').addEventListener('click',()=>setView('edge'));
+
+function toggleBtn(id,fn){ const b=document.getElementById(id); b.addEventListener('click',()=>{ b.classList.toggle('active'); fn(b.classList.contains('active')); }); }
+let showOrbits=true,showMoons=true,showLabels=true,showStars=true,showAst=true,showComets=true,showConst=false;
+toggleBtn('tOrbits',v=>{ showOrbits=v; orbitLines.forEach(l=>l.visible=v); moonGroups.forEach(g=>g.children.forEach(c=>{if(c.type==='Line')c.visible=v;})); });
+toggleBtn('tMoons',v=>{ showMoons=v; moonGroups.forEach(g=>g.visible=v); });
+toggleBtn('tLabels',v=>{ showLabels=v; });
+toggleBtn('tStars',v=>{ showStars=v; starField.visible=v; brightStars.visible=v; });
+toggleBtn('tConst',v=>{ showConst=v; constLines.visible=v; });
+toggleBtn('tGrid',v=>{ eclipticGrid.visible=v; });
+toggleBtn('tAst',v=>{ showAst=v; beltList.forEach(b=>b.visible=v); ASTEROID_ORDER.forEach(n=>{ ASTEROIDS[n].mesh.visible=v; if(showOrbits)ASTEROIDS[n].orbitLine.visible=v; }); });
+toggleBtn('tComets',v=>{ showComets=v; COMET_ORDER.forEach(n=>{ COMETS[n].anchor.visible=v; if(showOrbits)COMETS[n].orbitLine.visible=v; }); });
+toggleBtn('tSunMotion',v=>{ showSunMotion=v; sunTrail.visible=v; baryMarker.visible=v; apexArrow.visible=v; });
+toggleBtn('tScale',v=>{ logScale=v; rebuildScale(); });
+
+function rebuildScale(){
+  orbitLines.forEach(l=>{ scene.remove(l); l.geometry.dispose(); }); orbitLines.length=0;
+  PLANET_ORDER.forEach(n=>{ PLANETS[n].orbitLine=buildPlanetOrbit(PLANETS[n]); });
+  DWARF_ORDER.forEach(n=>{ DWARFS[n].orbitLine=buildPlanetOrbit(DWARFS[n]); });
+  ASTEROID_ORDER.forEach(n=>{ ASTEROIDS[n].orbitLine=buildPlanetOrbit(ASTEROIDS[n]); });
+  COMET_ORDER.forEach(n=>{ COMETS[n].orbitLine=buildPlanetOrbit(COMETS[n],512); });
+  if(!showOrbits) orbitLines.forEach(l=>l.visible=false);
+  if(!showComets) COMET_ORDER.forEach(n=>COMETS[n].orbitLine.visible=false);
+  beltList.forEach(b=>{ scene.remove(b); b.geometry.dispose(); b.material.dispose(); });
+  buildBelts();
+  if(!showAst) beltList.forEach(b=>b.visible=false);
+}
+
+/* ---------- Lista de cuerpos ---------- */
+const bodyList=document.getElementById('bodyList');
+function colorHex(c){ return '#'+new THREE.Color(c).getHexString(); }
+function addBodyButton(name,color,onClick){
+  const b=document.createElement('button'); b.className='bodybtn'; b.dataset.name=name;
+  b.innerHTML=`<span class="dot" style="background:${colorHex(color)}"></span>${name}`;
+  b.addEventListener('click',onClick); bodyList.appendChild(b);
+}
+function addSection(t){ const s=document.createElement('div'); s.className='title'; s.style.marginTop='10px'; s.textContent=t; bodyList.appendChild(s); }
+addBodyButton('Sol',0xffd66b,()=>focusBody(null));
+PLANET_ORDER.forEach(n=>addBodyButton(n,PLANETS[n].color,()=>focusBody(n)));
+addSection('Planetas enanos');
+DWARF_ORDER.forEach(n=>addBodyButton(n,DWARFS[n].color,()=>focusBody(n)));
+addSection('Asteroides');
+ASTEROID_ORDER.forEach(n=>addBodyButton(n,ASTEROIDS[n].color,()=>focusBody(n)));
+addSection('Cometas');
+COMET_ORDER.forEach(n=>addBodyButton(n,COMETS[n].color,()=>focusBody(n)));
+function setActiveButton(name){ document.querySelectorAll('.bodybtn').forEach(b=>b.classList.toggle('active',b.dataset.name===name)); }
+
+/* ---------- Foco de cámara ---------- */
+let focusTarget=null, firstFrame=true;
+function focusBody(name){
+  if(name===null){ focusTarget=sun; setActiveButton('Sol'); showSunInfo(); return; }
+  const b=bodies.find(x=>x.name===name); if(!b) return;
+  focusTarget=b.mesh; setActiveButton(name); showInfo(b);
+}
+
+/* ---------- Ficha de información ---------- */
+const infoEl=document.getElementById('info');
+const nf=new Intl.NumberFormat('es-ES');
+function row(a,b){ return `<tr><td>${a}</td><td>${b}</td></tr>`; }
+let infoBody=null;
+function showInfo(b){
+  if(!b){ infoEl.classList.remove('show'); infoBody=null; return; }
+  infoBody=b;
+  const d=b.data;
+  const tag=b.type==='planet'?'Planeta':b.type==='dwarf'?'Planeta enano':b.type==='asteroid'?(d.kind||'Asteroide'):b.type==='comet'?'Cometa':('Luna de '+b.parent.name);
+  document.getElementById('infoTag').textContent=tag;
+  document.getElementById('infoName').textContent=b.name;
+  document.getElementById('infoDesc').textContent=d.desc||('Satélite natural de '+b.parent.name+'.');
+  let rows='';
+  rows+=row('Radio', nf.format(d.radiusKm)+' km');
+  if(b.type==='planet'||b.type==='asteroid'||b.type==='dwarf'){
+    const a=d.a[0]+d.a[1]*julianCenturies(simDate);
+    rows+=row('Dist. al Sol', a.toFixed(3)+' UA');
+    rows+=row('Excentricidad', d.e[0].toFixed(4));
+    rows+=row('Inclinación órbita', d.I[0].toFixed(2)+'°');
+    const yrs=Math.abs(360/d.L[1])*100;
+    rows+=row('Año orbital', yrs<1?(yrs*365.25).toFixed(0)+' días':yrs.toFixed(2)+' años');
+    rows+=row('Día (rotación)', Math.abs(d.dayHours).toFixed(1)+' h'+(d.dayHours<0?' (retró.)':''));
+    if(d.tilt!=null) rows+=row('Inclinación axial', d.tilt.toFixed(1)+'°');
+    if(d.moons) rows+=row('Lunas', Object.keys(d.moons).length);
+  } else if(b.type==='comet'){
+    const a=d.a[0], q=a*(1-d.e[0]), Q=a*(1+d.e[0]);
+    rows+=row('Semieje mayor', a.toFixed(2)+' UA');
+    rows+=row('Excentricidad', d.e[0].toFixed(3));
+    rows+=row('Perihelio', q.toFixed(2)+' UA');
+    rows+=row('Afelio', Q.toFixed(1)+' UA');
+    rows+=row('Inclinación', d.I[0].toFixed(1)+'°'+(d.I[0]>90?' (retró.)':''));
+    rows+=row('Período', d.period+' años');
+  } else {
+    rows+=row('Dist. al planeta', nf.format(d.aKm)+' km');
+    rows+=row('Período orbital', d.periodDays.toFixed(2)+' días');
+    rows+=row('Inclinación', (d.incl||0).toFixed(1)+'°'+(d.retro?' (retró.)':''));
+  }
+  document.getElementById('infoTable').innerHTML=rows;
+  updateLive();
+  infoEl.classList.add('show');
+}
+// Geometría en vivo (se recalcula cada frame mientras hay un cuerpo enfocado)
+const EARTH=PLANETS.Tierra;
+function liveGeometry(b){
+  const T=julianCenturies(simDate);
+  const bp=(b.type==='moon')?planetPosition(b.parent,T):planetPosition(b.data,T);
+  const ep=planetPosition(EARTH,T);
+  const dEarth=bp.distanceTo(ep);
+  if(b.name==='Tierra'||dEarth<1e-6) return '';
+  const toSun=bp.clone().multiplyScalar(-1).normalize();
+  const toEarth=ep.clone().sub(bp).normalize();
+  const k=(1+clamp(toSun.dot(toEarth),-1,1))/2;
+  const ang=2*Math.atan(b.data.radiusKm/(dEarth*1.495978707e8))*(180/Math.PI)*3600;
+  const ltMin=dEarth*8.3169;
+  let r='<tr><td colspan="2" style="padding-top:7px;color:var(--accent);font-size:11px">EN ESTE INSTANTE</td></tr>';
+  r+=row('Dist. a la Tierra', dEarth.toFixed(3)+' UA');
+  r+=row('Tiempo-luz', ltMin<60?ltMin.toFixed(1)+' min':(ltMin/60).toFixed(2)+' h');
+  r+=row('Tamaño angular', ang>=60?(ang/60).toFixed(2)+'′':ang.toFixed(1)+'″');
+  if(b.type!=='comet') r+=row('Iluminado', (k*100).toFixed(0)+'%');
+  return r;
+}
+function updateLive(){ if(infoBody) document.getElementById('infoLive').innerHTML=liveGeometry(infoBody); }
+document.getElementById('infoClose').addEventListener('click',()=>{ infoEl.classList.remove('show'); infoBody=null; });
+
+function showSunInfo(){
+  document.getElementById('infoTag').textContent='Estrella · G2V';
+  document.getElementById('infoName').textContent='Sol';
+  document.getElementById('infoDesc').textContent='La estrella del sistema. No está quieta: rota sobre su eje, se bambolea alrededor del baricentro del sistema solar —arrastrada sobre todo por Júpiter y Saturno (estela amarilla; el baricentro a veces queda fuera del propio Sol)— y viaja a ~230 km/s alrededor del centro de la Vía Láctea, hacia el ápex solar (flecha azul). Estela y bamboleo se muestran a la escala visual del Sol; su proporción respecto al tamaño solar es la real.';
+  let rows='';
+  rows+=row('Radio','696.340 km');
+  rows+=row('Masa','333.000 M⊕');
+  rows+=row('Rotación (ecuador)','25,4 días');
+  rows+=row('Rotación (polos)','~34 días');
+  rows+=row('Incl. del eje','7,25°');
+  rows+=row('Vel. galáctica','~230 km/s');
+  rows+=row('Órbita galáctica','~230 M de años');
+  document.getElementById('infoTable').innerHTML=rows;
+  infoEl.classList.add('show');
+}
+
+/* ---------- Selección por clic ---------- */
+const raycaster=new THREE.Raycaster(), mouse=new THREE.Vector2(); let downXY=null;
+renderer.domElement.addEventListener('pointerdown',e=>{ downXY=[e.clientX,e.clientY]; });
+renderer.domElement.addEventListener('pointerup',e=>{
+  if(!downXY) return; const moved=Math.hypot(e.clientX-downXY[0],e.clientY-downXY[1]); downXY=null;
+  if(moved>5) return;
+  mouse.x=(e.clientX/innerWidth)*2-1; mouse.y=-(e.clientY/innerHeight)*2+1;
+  raycaster.setFromCamera(mouse,camera);
+  const hits=raycaster.intersectObjects([sun,...bodies.map(b=>b.mesh)],false);
+  if(hits.length){ const o=hits[0].object; if(o===sun) focusBody(null); else focusBody(o.userData.name); }
+});
+
+/* ============================================================
+   8. RENDER
+   ============================================================ */
+const tmp=new THREE.Vector3(); let frameCount=0;
+function project(v){ tmp.copy(v).project(camera); return {x:(tmp.x*0.5+0.5)*innerWidth, y:(-tmp.y*0.5+0.5)*innerHeight, visible:tmp.z<1}; }
+
+function animate(){
+  requestAnimationFrame(animate);
+  const now=performance.now(), dt=(now-lastReal)/1000; lastReal=now;
+  if(playing){
+    const v=daysPerSecond();
+    simDate=new Date(simDate.getTime()+(v==='real'?dt*1000:v*86400000*dt));
+  }
+  updateBodies();
+  dateLabel.textContent=fmtDate(simDate);
+  frameCount++;
+  if(infoBody && frameCount%6===0) updateLive();   // geometría en vivo (cada 6 frames)
+  if(frameCount%15===0 && document.activeElement!==dateInput) dateInput.value=toLocalInput(simDate);
+
+  if(focusTarget){
+    focusTarget.getWorldPosition(tmp);
+    if(firstFrame){ controls.target.copy(tmp); firstFrame=false; }
+    const delta=tmp.clone().sub(controls.target);
+    controls.target.copy(tmp); camera.position.add(delta);
+  }
+  controls.update();
+
+  bodies.forEach(b=>{
+    const el=labelEls[b.name];
+    if(!showLabels){ el.classList.remove('visible'); return; }
+    if(b.type==='moon'&&!showMoons){ el.classList.remove('visible'); return; }
+    if(b.type==='asteroid'&&!showAst){ el.classList.remove('visible'); return; }
+    if(b.type==='comet'&&!showComets){ el.classList.remove('visible'); return; }
+    b.mesh.getWorldPosition(tmp);
+    const sp=project(tmp), cd=camera.position.distanceTo(tmp);
+    if(b.type==='moon'&&cd>120){ el.classList.remove('visible'); return; }
+    if(b.type==='asteroid'&&cd>700){ el.classList.remove('visible'); return; }
+    if(sp.visible){ el.style.left=sp.x+'px'; el.style.top=sp.y+'px'; el.classList.add('visible'); }
+    else el.classList.remove('visible');
+  });
+
+  // etiqueta del ápex solar (punta de la flecha)
+  if(showSunMotion&&showLabels){
+    _v.copy(APEX_DIR).multiplyScalar(21).add(sunSystem.position);
+    const sp=project(_v);
+    if(sp.visible){ apexLabel.style.left=sp.x+'px'; apexLabel.style.top=sp.y+'px'; apexLabel.classList.add('visible'); }
+    else apexLabel.classList.remove('visible');
+  } else apexLabel.classList.remove('visible');
+
+  // etiquetas de estrellas con nombre (cuando las constelaciones están activas)
+  if(showConst&&showLabels){
+    skyLabels.forEach(s=>{ const sp=project(s.pos);
+      if(sp.visible){ s.el.style.left=sp.x+'px'; s.el.style.top=sp.y+'px'; s.el.classList.add('visible'); }
+      else s.el.classList.remove('visible'); });
+  } else skyLabels.forEach(s=>s.el.classList.remove('visible'));
+
+  composer.render();
+}
+
+window.addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); composer.setSize(innerWidth,innerHeight); });
+
+speedVal.textContent=fmtSpeed();
+setActiveButton('Sol'); focusTarget=sun;
+updateBodies();
+document.getElementById('loading').style.display='none';
+animate();
+</script>
+</body>
+</html>
